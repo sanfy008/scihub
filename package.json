@@ -1,14 +1,12 @@
 {
   "name": "zotero-scihub",
-  "version": "1.4.4",
-  "description": "Download papers and books by DOI from Sci-Hub",
+  "version": "2.0.0",
+  "description": "Download papers and books by DOI from Sci-Hub - Zotero 7/8 compatible",
   "scripts": {
-    "lint": "eslint . --ext .ts --cache --cache-location .eslintcache/",
-    "prebuild": "npm run lint",
-    "build": "tsc --noEmit && node esbuild.js",
-    "postbuild": "zotero-plugin-zipup build zotero-scihub",
-    "release": "zotero-plugin-release",
-    "postversion": "git push --follow-tags",
+    "clean": "rimraf build",
+    "build": "node esbuild.js",
+    "package": "cd build && zip -r ../zotero-scihub.xpi * && cd ..",
+    "build:xpi": "npm run clean && npm run build && npm run package",
     "test": "nyc mocha -r ts-node/register 'tests/**/*.ts'",
     "coverage": "nyc -r lcov npm run test"
   },

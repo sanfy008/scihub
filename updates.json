@@ -1,0 +1,18 @@
+{
+    "addons": {
+        "zotero-scihub@ethanwillis.github.io": {
+            "updates": [
+                {
+                    "version": "2.0.0",
+                    "update_link": "https://github.com/ethanwillis/zotero-scihub/releases/download/v2.0.0/zotero-scihub-2.0.0.xpi",
+                    "applications": {
+                        "zotero": {
+                            "strict_min_version": "7.0",
+                            "strict_max_version": "8.0.*"
+                        }
+                    }
+                }
+            ]
+        }
+    }
+}

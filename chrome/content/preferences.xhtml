@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <title>Zotero Scihub Preferences</title>
+</head>
+<body>
+  <vbox xmlns="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul">
+    <groupbox>
+      <caption label="Sci-Hub Settings"/>
+      <grid>
+        <columns>
+          <column/>
+          <column flex="1"/>
+        </columns>
+        <rows>
+          <row align="center">
+            <label value="Automatic PDF Download:" control="id-zoteroscihub-automatic-pdf-download"/>
+            <checkbox id="id-zoteroscihub-automatic-pdf-download"
+                      preference="extensions.zotero.zoteroscihub.automatic_pdf_download"/>
+          </row>
+          <row align="center">
+            <label value="Sci-Hub URL:" control="id-zoteroscihub-scihub-url"/>
+            <html:input id="id-zoteroscihub-scihub-url"
+                        type="text"
+                        style="flex: 1; min-width: 300px;"
+                        preference="extensions.zotero.zoteroscihub.scihub_url"/>
+          </row>
+        </rows>
+      </grid>
+      <description style="margin-top: 10px; color: #666;">
+        Configure your Sci-Hub URL. If the default URL is blocked in your region, 
+        try alternative mirrors like https://sci-hub.se/ or https://sci-hub.st/
+      </description>
+    </groupbox>
+  </vbox>
+</body>
+</html>

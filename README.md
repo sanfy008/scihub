@@ -1,58 +1,154 @@
-# Note/News:
-I've been away from any open source work for a while. I also have had issues with my Github account for a while. However!, I know a lot of people like this plugin and have posted a lot of ideas/errors in the issues. 
+# Zotero Sci-Hub
 
-# Zotero Scihub
+[![Zotero 7/8 Compatible](https://img.shields.io/badge/Zotero-7.0%20%7C%208.0-green)](https://www.zotero.org/)
+[![License: GPL-3.0](https://img.shields.io/badge/License-GPL%203.0-blue.svg)](LICENSE)
 
-This is an add-on for [Zotero](https://www.zotero.org/) and [Juris-M](https://juris-m.github.io/) that enables automatic download of PDFs for items with a DOI.
+This is an add-on for [Zotero](https://www.zotero.org/) that enables automatic download of PDFs for items with a DOI from Sci-Hub.
 
-# Quick Start Guide
+> **🎉 Version 2.0.0** - Now compatible with Zotero 7.0 and 8.0!
 
-#### Install
+## Features
 
-- Download the latest release (.xpi file) from the [Releases Page](https://github.com/ethanwillis/zotero-scihub/releases)
-  _Note_ If you're using Firefox as your browser, right click the xpi and select "Save As.."
-- In Zotero click "Tools" in the top menu bar and then click "Addons"
-- Go to the Extensions page and then click the gear icon in the top right.
-- Select Install Add-on from file.
-- Browse to where you downloaded the .xpi file and select it.
-- Restart Zotero, by clicking "restart now" in the extensions list where the
-  scihub plugin is now listed.
+- 📄 **One-click PDF Download**: Right-click any item with a DOI to download its PDF from Sci-Hub
+- 📚 **Batch Download**: Download PDFs for entire collections or your whole library
+- ⚡ **Automatic Download**: Optionally auto-download PDFs when new items are added
+- 🔧 **Configurable Mirror**: Change Sci-Hub URL in preferences if your region blocks the default
 
-#### Usage
+## Installation
 
-Once you have the plugin installed simply, right click any item in your collections.
-There will now be a new context menu option titled "Update Scihub PDF." Once you
-click this, a PDF of the file will be downloaded from Scihub and attached to your
-item in Zotero.
+### Quick Install
 
-For any new papers you add after this plugin is installed, the scihub pdf will be
-automatically downloaded.
+1. Download the latest `.xpi` file from the [Releases Page](https://github.com/sanfy008/scihub/releases)
+   > **Note**: If using Firefox as your browser, right-click the xpi and select "Save As..."
+2. In Zotero, click **Tools** → **Add-ons**
+3. Click the gear icon → **Install Add-on From File**
+4. Select the downloaded `.xpi` file
+5. Restart Zotero when prompted
 
-#### Configuration
+### Compatibility
 
-Plugin is configured through the dedicated tab: 
+| Zotero Version | Plugin Version |
+|----------------|----------------|
+| Zotero 7.0+    | v2.0.0+        |
+| Zotero 6.x     | v1.4.4 (legacy)|
 
-<img width="782" alt="Screenshot 2021-08-21 at 22 14 04" src="https://user-images.githubusercontent.com/387791/130333778-8bfb0878-2122-49a9-bc23-c528eb9b6cbf.png">
+## Usage
 
-#### DNS-over-HTTPS
+### Download PDF for Selected Items
 
-In case of malfunctioning or unsafe local DNS server, Zotero (as it's built on Firefox) might be configured with [Trusted Recursive Resolver](https://wiki.mozilla.org/Trusted_Recursive_Resolver) or DNS-over-HTTPS, where you could set your own DNS server just for Zotero without modifying network settings.
+1. Select one or more items in your Zotero library
+2. Right-click and choose **"Update Scihub PDF"**
+3. PDFs will be downloaded and attached to your items
 
-_Preferences > Advanced > Config Editor_
+### Download PDFs for a Collection
 
-1. set `network.trr.mode` to `2` or `3`, this enables DNS-over-HTTPS (2 enables it with fallback)
-2. set `network.trr.uri` to `https://cloudflare-dns.com/dns-query`, this is the provider’s URL
-3. set `network.trr.bootstrapAddress` to `1.1.1.1`, this is cloudflare’s normal DNS server (only) used to retrieve the IP of cloudfaire-dns.com
-4. Restart zotero, wait for a DNS cache to clean up.
+1. Right-click on a collection
+2. Choose **"Update Collection Scihub PDFs"**
 
-## Building
+### Download All PDFs
 
-0. Pre-requisite is to have [node.js](nodejs.org) installed
-1. Install dependencies `npm install`
-2. Build `npm run build`
+1. Go to **Tools** menu
+2. Click **"Update All Scihub PDFs"**
 
-## [Contributing](./CONTRIBUTING.md)
+### Configuration
+
+Go to **Edit** → **Preferences** → **Zotero Scihub** to configure:
+
+- **Automatic PDF Download**: Enable/disable auto-download when items are added
+- **Sci-Hub URL**: Change the Sci-Hub mirror if needed. Latest working mirrors (2026):
+  - `https://sci-hub.su/` (default)
+  - `https://sci-hub.se/`
+  - `https://sci-hub.st/`
+  - `https://sci-hub.ru/`
+  - `https://sci-hub.ee/`
+
+## Troubleshooting
+
+### DNS Issues
+
+If Sci-Hub is blocked in your region, you can configure DNS-over-HTTPS in Zotero:
+
+1. Go to **Preferences** → **Advanced** → **Config Editor**
+2. Set `network.trr.mode` to `2` or `3` (enables DNS-over-HTTPS)
+3. Set `network.trr.uri` to `https://cloudflare-dns.com/dns-query`
+4. Set `network.trr.bootstrapAddress` to `1.1.1.1`
+5. Restart Zotero
+
+### Captcha Issues
+
+If you encounter Captcha requests:
+1. The plugin will alert you and open the Sci-Hub page in your browser
+2. Solve the Captcha manually
+3. Return to Zotero and try again
+
+## Building from Source
+
+### Prerequisites
+
+- [Node.js](https://nodejs.org/) (v16+)
+
+### Build Steps
+
+```bash
+# Clone the repository
+git clone https://github.com/sanfy008/scihub.git
+cd scihub
+
+# Build the plugin
+npm run build
+
+# Create XPI package (Windows PowerShell)
+Compress-Archive -Path "build\*" -DestinationPath "zotero-scihub.zip" -Force
+Rename-Item "zotero-scihub.zip" "zotero-scihub.xpi" -Force
+
+# Or on Linux/macOS
+cd build && zip -r ../zotero-scihub.xpi * && cd ..
+```
+
+## Project Structure
+
+```
+zotero-scihub/
+├── manifest.json           # Plugin manifest (Zotero 7/8)
+├── bootstrap.js            # Plugin lifecycle hooks
+├── chrome/
+│   ├── content/
+│   │   ├── scihub.js       # Main plugin logic
+│   │   ├── preferences.xhtml
+│   │   └── preferences.js
+│   ├── locale/
+│   │   └── en-US/
+│   │       └── zotero-scihub.ftl
+│   └── skin/
+│       └── default/
+│           └── sci-hub-logo.svg
+└── build/                  # Build output directory
+```
+
+## Changelog
+
+### v2.0.0 (2026-02-01)
+- 🎉 **Major Update**: Full compatibility with Zotero 7.0 and 8.0
+- Converted from XUL overlay to bootstrapped plugin architecture
+- Replaced DTD localization with Fluent (FTL) format
+- Modernized preference pane
+
+### v1.4.4
+- Last version supporting Zotero 6.x
+- Various bug fixes and improvements
+
+## Contributing
+
+Contributions are welcome! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
 
 ## Disclaimer
 
-Use this code at your own peril. No warranties are provided. Keep the laws of your locality in mind!
+⚠️ **Use this code at your own peril. No warranties are provided. Keep the laws of your locality in mind!**
+
+## License
+
+This project is licensed under the GPL-3.0 License - see the [LICENSE](LICENSE) file for details.
+
+---
+
+**Forked from [ethanwillis/zotero-scihub](https://github.com/ethanwillis/zotero-scihub)** - Updated for Zotero 8.0 compatibility
