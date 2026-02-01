@@ -1,46 +1,56 @@
+// Zotero Scihub Plugin - Bootstrap Script (Production Version)
+
 var ZoteroScihub;
+var _rootURI;
 
-function log(msg) {
-    Zotero.debug("Zotero Scihub: " + msg);
-}
+function install(data, reason) { }
 
-function install() {
-    log("Installed 2.0.0");
-}
+function startup({ id, version, resourceURI, rootURI }, reason) {
+    _rootURI = rootURI;
 
-async function startup({ id, version, rootURI }) {
-    log("Starting 2.0.0");
-
-    // Register preference pane
-    Zotero.PreferencePanes.register({
-        pluginID: 'zotero-scihub@ethanwillis.github.io',
-        src: rootURI + 'chrome/content/preferences.xhtml',
-        scripts: [rootURI + 'chrome/content/preferences.js']
-    });
-
-    // Load main plugin script
-    Services.scriptloader.loadSubScript(rootURI + 'chrome/content/scihub.js');
+    // Load main plugin script into a scope
+    var scope = {};
+    Services.scriptloader.loadSubScript(rootURI + 'chrome/content/scihub.js', scope);
+    ZoteroScihub = scope.ZoteroScihub;
 
     // Initialize plugin
     ZoteroScihub.init({ id, version, rootURI });
+
+    // Add to windows
     ZoteroScihub.addToAllWindows();
+
+    // Register preference pane
+    try {
+        Zotero.PreferencePanes.register({
+            pluginID: id,
+            src: rootURI + 'chrome/content/preferences.xhtml',
+            scripts: [rootURI + 'chrome/content/preferences.js']
+        });
+    } catch (e) {
+        Zotero.debug("Zotero Scihub: failed to register prefs: " + e);
+    }
+
+    Zotero.debug("Zotero Scihub: startup complete");
 }
 
-function onMainWindowLoad({ window }) {
-    ZoteroScihub.addToWindow(window);
+function onMainWindowLoad({ window }, reason) {
+    if (ZoteroScihub) {
+        ZoteroScihub.addToWindow(window);
+    }
 }
 
-function onMainWindowUnload({ window }) {
-    ZoteroScihub.removeFromWindow(window);
+function onMainWindowUnload({ window }, reason) {
+    if (ZoteroScihub) {
+        ZoteroScihub.removeFromWindow(window);
+    }
 }
 
-function shutdown() {
-    log("Shutting down 2.0.0");
-    ZoteroScihub.removeFromAllWindows();
-    ZoteroScihub.unload();
+function shutdown({ id, version, resourceURI, rootURI }, reason) {
+    if (ZoteroScihub) {
+        ZoteroScihub.removeFromAllWindows();
+        ZoteroScihub.unload();
+    }
     ZoteroScihub = undefined;
 }
 
-function uninstall() {
-    log("Uninstalled 2.0.0");
-}
+function uninstall(data, reason) { }

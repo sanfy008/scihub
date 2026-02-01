@@ -1,9 +1,10 @@
 {
     "manifest_version": 2,
     "name": "Sci-Hub Plugin for Zotero",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "description": "Download papers and books by DOI from Sci-Hub",
-    "homepage_url": "https://github.com/ethanwillis/zotero-scihub",
+    "author": "sanfy008",
+    "homepage_url": "https://github.com/sanfy008/scihub",
     "icons": {
         "48": "chrome/skin/default/sci-hub-logo.svg",
         "96": "chrome/skin/default/sci-hub-logo.svg"
@@ -11,9 +12,9 @@
     "applications": {
         "zotero": {
             "id": "zotero-scihub@ethanwillis.github.io",
-            "update_url": "https://github.com/ethanwillis/zotero-scihub/releases/download/release/updates.json",
-            "strict_min_version": "7.0",
-            "strict_max_version": "8.0.*"
+            "update_url": "https://github.com/sanfy008/scihub/releases/download/release/updates.json",
+            "strict_min_version": "6.999",
+            "strict_max_version": "8.*"
         }
     }
 }

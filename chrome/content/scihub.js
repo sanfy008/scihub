@@ -68,52 +68,92 @@ var ZoteroScihub = {
 
     addToWindow(window) {
         let doc = window.document;
-
-        // Add Fluent localization
-        try {
-            window.MozXULElement.insertFTLIfNeeded("zotero-scihub.ftl");
-        } catch (e) {
-            this.log('FTL insertion failed: ' + e.message);
-        }
-
-        // Use popupshowing event to add menu items dynamically
-        // This is more reliable than trying to append to static menus
+        const self = this;
 
         // Item context menu
         let itemMenu = doc.getElementById('zotero-itemmenu');
         if (itemMenu) {
-            itemMenu.addEventListener('popupshowing', this._onItemMenuShowing);
-            this.log('Added popupshowing listener to zotero-itemmenu');
-        } else {
-            this.log('ERROR: zotero-itemmenu not found');
+            this._boundItemMenuHandler = function (event) {
+                try {
+                    if (doc.getElementById('zotero-itemmenu-scihub')) return;
+                    let menu = event.target;
+
+                    let separator = doc.createXULElement('menuseparator');
+                    separator.id = 'zotero-itemmenu-scihub-separator';
+                    menu.appendChild(separator);
+
+                    let menuitem = doc.createXULElement('menuitem');
+                    menuitem.id = 'zotero-itemmenu-scihub';
+                    menuitem.setAttribute('label', 'Update Scihub PDF');
+                    menuitem.addEventListener('command', function () {
+                        self.updateSelectedItems(window);
+                    });
+                    menu.appendChild(menuitem);
+                } catch (e) {
+                    Zotero.debug("Zotero Scihub: Error in item menu: " + e);
+                }
+            };
+            itemMenu.addEventListener('popupshowing', this._boundItemMenuHandler);
         }
 
         // Collection context menu
         let collectionMenu = doc.getElementById('zotero-collectionmenu');
         if (collectionMenu) {
-            collectionMenu.addEventListener('popupshowing', this._onCollectionMenuShowing);
-            this.log('Added popupshowing listener to zotero-collectionmenu');
-        } else {
-            this.log('ERROR: zotero-collectionmenu not found');
+            this._boundCollectionMenuHandler = function (event) {
+                try {
+                    if (doc.getElementById('zotero-collectionmenu-scihub')) return;
+                    let menu = event.target;
+
+                    let separator = doc.createXULElement('menuseparator');
+                    separator.id = 'zotero-collectionmenu-scihub-separator';
+                    menu.appendChild(separator);
+
+                    let menuitem = doc.createXULElement('menuitem');
+                    menuitem.id = 'zotero-collectionmenu-scihub';
+                    menuitem.setAttribute('label', 'Update Collection Scihub PDFs');
+                    menuitem.addEventListener('command', function () {
+                        self.updateSelectedCollection(window);
+                    });
+                    menu.appendChild(menuitem);
+                } catch (e) {
+                    Zotero.debug("Zotero Scihub: Error in collection menu: " + e);
+                }
+            };
+            collectionMenu.addEventListener('popupshowing', this._boundCollectionMenuHandler);
         }
 
         // Tools menu
         let toolsMenu = doc.getElementById('menu_ToolsPopup');
         if (toolsMenu) {
-            toolsMenu.addEventListener('popupshowing', this._onToolsMenuShowing);
-            this.log('Added popupshowing listener to menu_ToolsPopup');
-        } else {
-            this.log('ERROR: menu_ToolsPopup not found');
-        }
+            this._boundToolsMenuHandler = function (event) {
+                try {
+                    if (doc.getElementById('zotero-scihub-tools-updateall')) return;
+                    let menu = event.target;
 
-        this.log('Added event listeners to window');
+                    let separator = doc.createXULElement('menuseparator');
+                    separator.id = 'zotero-scihub-tools-separator';
+                    menu.appendChild(separator);
+
+                    let menuitem = doc.createXULElement('menuitem');
+                    menuitem.id = 'zotero-scihub-tools-updateall';
+                    menuitem.setAttribute('label', 'Update All Scihub PDFs');
+                    menuitem.addEventListener('command', function () {
+                        self.updateAll();
+                    });
+                    menu.appendChild(menuitem);
+                } catch (e) {
+                    Zotero.debug("Zotero Scihub: Error in tools menu: " + e);
+                }
+            };
+            toolsMenu.addEventListener('popupshowing', this._boundToolsMenuHandler);
+        }
     },
 
-    _onItemMenuShowing(event) {
+    _addItemMenuItems(event) {
         const doc = event.target.ownerDocument;
         const menu = event.target;
 
-        // Only add once
+        // Only add once - check if our item already exists
         if (doc.getElementById('zotero-itemmenu-scihub')) return;
 
         // Create separator
@@ -126,17 +166,19 @@ var ZoteroScihub = {
         menuitem.id = 'zotero-itemmenu-scihub';
         menuitem.classList.add('menuitem-iconic');
         menuitem.setAttribute('label', 'Update Scihub PDF');
-        menuitem.setAttribute('image', ZoteroScihub.rootURI + 'chrome/skin/default/sci-hub-logo.svg');
-        menuitem.addEventListener('command', () => {
+        menuitem.setAttribute('image', this.rootURI + 'chrome/skin/default/sci-hub-logo.svg');
+
+        const self = this;
+        menuitem.addEventListener('command', function () {
             const win = doc.defaultView;
-            ZoteroScihub.updateSelectedItems(win);
+            self.updateSelectedItems(win);
         });
         menu.appendChild(menuitem);
 
-        ZoteroScihub.log('Added item menu items');
+        this.log('Added item menu items');
     },
 
-    _onCollectionMenuShowing(event) {
+    _addCollectionMenuItems(event) {
         const doc = event.target.ownerDocument;
         const menu = event.target;
 
@@ -153,17 +195,19 @@ var ZoteroScihub = {
         menuitem.id = 'zotero-collectionmenu-scihub';
         menuitem.classList.add('menuitem-iconic');
         menuitem.setAttribute('label', 'Update Collection Scihub PDFs');
-        menuitem.setAttribute('image', ZoteroScihub.rootURI + 'chrome/skin/default/sci-hub-logo.svg');
-        menuitem.addEventListener('command', () => {
+        menuitem.setAttribute('image', this.rootURI + 'chrome/skin/default/sci-hub-logo.svg');
+
+        const self = this;
+        menuitem.addEventListener('command', function () {
             const win = doc.defaultView;
-            ZoteroScihub.updateSelectedCollection(win);
+            self.updateSelectedCollection(win);
         });
         menu.appendChild(menuitem);
 
-        ZoteroScihub.log('Added collection menu items');
+        this.log('Added collection menu items');
     },
 
-    _onToolsMenuShowing(event) {
+    _addToolsMenuItems(event) {
         const doc = event.target.ownerDocument;
         const menu = event.target;
 
@@ -180,13 +224,15 @@ var ZoteroScihub = {
         menuitem.id = 'zotero-scihub-tools-updateall';
         menuitem.classList.add('menuitem-iconic');
         menuitem.setAttribute('label', 'Update All Scihub PDFs');
-        menuitem.setAttribute('image', ZoteroScihub.rootURI + 'chrome/skin/default/sci-hub-logo.svg');
-        menuitem.addEventListener('command', () => {
-            ZoteroScihub.updateAll();
+        menuitem.setAttribute('image', this.rootURI + 'chrome/skin/default/sci-hub-logo.svg');
+
+        const self = this;
+        menuitem.addEventListener('command', function () {
+            self.updateAll();
         });
         menu.appendChild(menuitem);
 
-        ZoteroScihub.log('Added tools menu items');
+        this.log('Added tools menu items');
     },
 
     addToAllWindows() {
@@ -206,15 +252,47 @@ var ZoteroScihub = {
 
     removeFromWindow(window) {
         var doc = window.document;
-        // Remove all elements added to DOM
+
+        // Remove event listeners
+        let itemMenu = doc.getElementById('zotero-itemmenu');
+        if (itemMenu && this._boundItemMenuHandler) {
+            itemMenu.removeEventListener('popupshowing', this._boundItemMenuHandler);
+        }
+
+        let collectionMenu = doc.getElementById('zotero-collectionmenu');
+        if (collectionMenu && this._boundCollectionMenuHandler) {
+            collectionMenu.removeEventListener('popupshowing', this._boundCollectionMenuHandler);
+        }
+
+        let toolsMenu = doc.getElementById('menu_ToolsPopup');
+        if (toolsMenu && this._boundToolsMenuHandler) {
+            toolsMenu.removeEventListener('popupshowing', this._boundToolsMenuHandler);
+        }
+
+        // Remove added menu items
+        const elementsToRemove = [
+            'zotero-itemmenu-scihub-separator',
+            'zotero-itemmenu-scihub',
+            'zotero-collectionmenu-scihub-separator',
+            'zotero-collectionmenu-scihub',
+            'zotero-scihub-tools-separator',
+            'zotero-scihub-tools-updateall'
+        ];
+        for (let id of elementsToRemove) {
+            doc.getElementById(id)?.remove();
+        }
+
+        // Remove all other added elements
         for (let id of this.addedElementIDs) {
             doc.getElementById(id)?.remove();
         }
+
         // Remove Fluent localization link
         let ftlLink = doc.querySelector('[href="zotero-scihub.ftl"]');
         if (ftlLink) {
             ftlLink.remove();
         }
+
         this.log('Removed UI elements from window');
     },
 
