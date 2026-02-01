@@ -70,72 +70,123 @@ var ZoteroScihub = {
         let doc = window.document;
 
         // Add Fluent localization
-        window.MozXULElement.insertFTLIfNeeded("zotero-scihub.ftl");
+        try {
+            window.MozXULElement.insertFTLIfNeeded("zotero-scihub.ftl");
+        } catch (e) {
+            this.log('FTL insertion failed: ' + e.message);
+        }
 
-        // Add menu item to item context menu
-        let itemMenuItem = doc.createXULElement('menuitem');
-        itemMenuItem.id = 'zotero-itemmenu-scihub';
-        itemMenuItem.classList.add('menuitem-iconic');
-        itemMenuItem.setAttribute('data-l10n-id', 'scihub-update-pdf');
-        itemMenuItem.setAttribute('image', this.rootURI + 'chrome/skin/default/sci-hub-logo.svg');
-        itemMenuItem.addEventListener('command', () => {
-            ZoteroScihub.updateSelectedItems(window);
-        });
+        // Use popupshowing event to add menu items dynamically
+        // This is more reliable than trying to append to static menus
 
-        let itemMenuSeparator = doc.createXULElement('menuseparator');
-        itemMenuSeparator.id = 'zotero-itemmenu-scihub-separator';
-
+        // Item context menu
         let itemMenu = doc.getElementById('zotero-itemmenu');
         if (itemMenu) {
-            itemMenu.appendChild(itemMenuSeparator);
-            itemMenu.appendChild(itemMenuItem);
-            this.storeAddedElement(itemMenuSeparator);
-            this.storeAddedElement(itemMenuItem);
+            itemMenu.addEventListener('popupshowing', this._onItemMenuShowing);
+            this.log('Added popupshowing listener to zotero-itemmenu');
+        } else {
+            this.log('ERROR: zotero-itemmenu not found');
         }
 
-        // Add menu item to collection context menu
-        let collectionMenuItem = doc.createXULElement('menuitem');
-        collectionMenuItem.id = 'zotero-collectionmenu-scihub';
-        collectionMenuItem.classList.add('menuitem-iconic');
-        collectionMenuItem.setAttribute('data-l10n-id', 'scihub-update-collection');
-        collectionMenuItem.setAttribute('image', this.rootURI + 'chrome/skin/default/sci-hub-logo.svg');
-        collectionMenuItem.addEventListener('command', () => {
-            ZoteroScihub.updateSelectedCollection(window);
-        });
-
-        let collectionMenuSeparator = doc.createXULElement('menuseparator');
-        collectionMenuSeparator.id = 'zotero-collectionmenu-scihub-separator';
-
+        // Collection context menu
         let collectionMenu = doc.getElementById('zotero-collectionmenu');
         if (collectionMenu) {
-            collectionMenu.appendChild(collectionMenuSeparator);
-            collectionMenu.appendChild(collectionMenuItem);
-            this.storeAddedElement(collectionMenuSeparator);
-            this.storeAddedElement(collectionMenuItem);
+            collectionMenu.addEventListener('popupshowing', this._onCollectionMenuShowing);
+            this.log('Added popupshowing listener to zotero-collectionmenu');
+        } else {
+            this.log('ERROR: zotero-collectionmenu not found');
         }
 
-        // Add menu item to Tools menu
-        let toolsMenuItem = doc.createXULElement('menuitem');
-        toolsMenuItem.id = 'zotero-scihub-tools-updateall';
-        toolsMenuItem.classList.add('menuitem-iconic');
-        toolsMenuItem.setAttribute('data-l10n-id', 'scihub-update-all');
-        toolsMenuItem.setAttribute('image', this.rootURI + 'chrome/skin/default/sci-hub-logo.svg');
-        toolsMenuItem.addEventListener('command', () => {
-            ZoteroScihub.updateAll();
-        });
-
-        let toolsMenuSeparator = doc.createXULElement('menuseparator');
-        toolsMenuSeparator.id = 'zotero-scihub-tools-separator';
-
+        // Tools menu
         let toolsMenu = doc.getElementById('menu_ToolsPopup');
         if (toolsMenu) {
-            toolsMenu.appendChild(toolsMenuSeparator);
-            toolsMenu.appendChild(toolsMenuItem);
-            this.storeAddedElement(toolsMenuSeparator);
-            this.storeAddedElement(toolsMenuItem);
+            toolsMenu.addEventListener('popupshowing', this._onToolsMenuShowing);
+            this.log('Added popupshowing listener to menu_ToolsPopup');
+        } else {
+            this.log('ERROR: menu_ToolsPopup not found');
         }
 
-        this.log('Added UI elements to window');
+        this.log('Added event listeners to window');
+    },
+
+    _onItemMenuShowing(event) {
+        const doc = event.target.ownerDocument;
+        const menu = event.target;
+
+        // Only add once
+        if (doc.getElementById('zotero-itemmenu-scihub')) return;
+
+        // Create separator
+        let separator = doc.createXULElement('menuseparator');
+        separator.id = 'zotero-itemmenu-scihub-separator';
+        menu.appendChild(separator);
+
+        // Create menu item
+        let menuitem = doc.createXULElement('menuitem');
+        menuitem.id = 'zotero-itemmenu-scihub';
+        menuitem.classList.add('menuitem-iconic');
+        menuitem.setAttribute('label', 'Update Scihub PDF');
+        menuitem.setAttribute('image', ZoteroScihub.rootURI + 'chrome/skin/default/sci-hub-logo.svg');
+        menuitem.addEventListener('command', () => {
+            const win = doc.defaultView;
+            ZoteroScihub.updateSelectedItems(win);
+        });
+        menu.appendChild(menuitem);
+
+        ZoteroScihub.log('Added item menu items');
+    },
+
+    _onCollectionMenuShowing(event) {
+        const doc = event.target.ownerDocument;
+        const menu = event.target;
+
+        // Only add once
+        if (doc.getElementById('zotero-collectionmenu-scihub')) return;
+
+        // Create separator
+        let separator = doc.createXULElement('menuseparator');
+        separator.id = 'zotero-collectionmenu-scihub-separator';
+        menu.appendChild(separator);
+
+        // Create menu item
+        let menuitem = doc.createXULElement('menuitem');
+        menuitem.id = 'zotero-collectionmenu-scihub';
+        menuitem.classList.add('menuitem-iconic');
+        menuitem.setAttribute('label', 'Update Collection Scihub PDFs');
+        menuitem.setAttribute('image', ZoteroScihub.rootURI + 'chrome/skin/default/sci-hub-logo.svg');
+        menuitem.addEventListener('command', () => {
+            const win = doc.defaultView;
+            ZoteroScihub.updateSelectedCollection(win);
+        });
+        menu.appendChild(menuitem);
+
+        ZoteroScihub.log('Added collection menu items');
+    },
+
+    _onToolsMenuShowing(event) {
+        const doc = event.target.ownerDocument;
+        const menu = event.target;
+
+        // Only add once
+        if (doc.getElementById('zotero-scihub-tools-updateall')) return;
+
+        // Create separator
+        let separator = doc.createXULElement('menuseparator');
+        separator.id = 'zotero-scihub-tools-separator';
+        menu.appendChild(separator);
+
+        // Create menu item
+        let menuitem = doc.createXULElement('menuitem');
+        menuitem.id = 'zotero-scihub-tools-updateall';
+        menuitem.classList.add('menuitem-iconic');
+        menuitem.setAttribute('label', 'Update All Scihub PDFs');
+        menuitem.setAttribute('image', ZoteroScihub.rootURI + 'chrome/skin/default/sci-hub-logo.svg');
+        menuitem.addEventListener('command', () => {
+            ZoteroScihub.updateAll();
+        });
+        menu.appendChild(menuitem);
+
+        ZoteroScihub.log('Added tools menu items');
     },
 
     addToAllWindows() {
