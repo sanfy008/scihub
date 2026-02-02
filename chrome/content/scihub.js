@@ -10,18 +10,17 @@ var ZoteroScihub = {
     addedElementIDs: [],
 
     // Default settings
-    DEFAULT_SCIHUB_URL: 'https://sci-hub.su/',
+    DEFAULT_SCIHUB_URL: 'https://sci-hub.se/',
     DEFAULT_AUTOMATIC_PDF_DOWNLOAD: true,
 
     // All available Sci-Hub mirrors for automatic fallback
     SCIHUB_MIRRORS: [
-        'https://sci-hub.su/',
-        'https://sci-hub.st/',
         'https://sci-hub.se/',
+        'https://sci-hub.st/',
         'https://sci-hub.ru/',
-        'https://sci-hub.red/',
-        'https://sci-hub.box/',
         'https://sci-hub.ee/',
+        'https://sci-hub.ren/',
+        'https://sci-hub.red/',
     ],
 
     init({ id, version, rootURI }) {
@@ -29,6 +28,9 @@ var ZoteroScihub = {
         this.id = id;
         this.version = version;
         this.rootURI = rootURI;
+
+        // Register Sci-Hub as a PDF resolver (uses Zotero's native mechanism)
+        this.registerPdfResolvers();
 
         // Register item observer for automatic PDF download
         this.observerId = Zotero.Notifier.registerObserver(
@@ -39,6 +41,56 @@ var ZoteroScihub = {
 
         this.initialized = true;
         this.log('Initialized');
+    },
+
+    // Register Sci-Hub mirrors as Zotero PDF resolvers
+    registerPdfResolvers() {
+        try {
+            const PREF_KEY = 'extensions.zotero.findPDFs.resolvers';
+
+            // Get current resolvers
+            let currentResolvers = [];
+            try {
+                const currentValue = Zotero.Prefs.get(PREF_KEY);
+                if (currentValue) {
+                    currentResolvers = JSON.parse(currentValue);
+                    if (!Array.isArray(currentResolvers)) {
+                        currentResolvers = [];
+                    }
+                }
+            } catch (e) {
+                this.log('Failed to parse existing resolvers: ' + e.message);
+                currentResolvers = [];
+            }
+
+            // Define Sci-Hub resolvers
+            const scihubResolvers = this.SCIHUB_MIRRORS.map((mirror, index) => ({
+                name: `Sci-Hub (${new URL(mirror).hostname})`,
+                method: 'GET',
+                url: `${mirror}{doi}`,
+                mode: 'html',
+                selector: '#pdf, embed[src*=".pdf"], iframe[src*=".pdf"], #buttons a[onclick*="location.href"]',
+                attribute: 'src',
+                automatic: true,
+                _scihubPlugin: true  // Marker to identify our resolvers
+            }));
+
+            // Remove existing Sci-Hub resolvers (by our marker or by name pattern)
+            const filteredResolvers = currentResolvers.filter(r =>
+                !r._scihubPlugin && !r.name?.toLowerCase().includes('sci-hub')
+            );
+
+            // Add our resolvers at the end
+            const newResolvers = [...filteredResolvers, ...scihubResolvers];
+
+            // Save to preferences
+            Zotero.Prefs.set(PREF_KEY, JSON.stringify(newResolvers));
+
+            this.log(`Registered ${scihubResolvers.length} Sci-Hub PDF resolvers`);
+            this.log('Total resolvers: ' + newResolvers.length);
+        } catch (e) {
+            this.log('Failed to register PDF resolvers: ' + e.message);
+        }
     },
 
     unload() {
@@ -85,9 +137,8 @@ var ZoteroScihub = {
                     let menuitem = doc.createXULElement('menuitem');
                     menuitem.id = 'zotero-itemmenu-scihub';
                     menuitem.setAttribute('label', 'Update Scihub PDF');
-                    menuitem.addEventListener('command', function () {
-                        self.updateSelectedItems(window);
-                    });
+                    // Use oncommand attribute instead of addEventListener
+                    menuitem.setAttribute('oncommand', 'Zotero.Scihub.updateSelectedItems(window);');
                     menu.appendChild(menuitem);
                 } catch (e) {
                     Zotero.debug("Zotero Scihub: Error in item menu: " + e);
@@ -111,9 +162,7 @@ var ZoteroScihub = {
                     let menuitem = doc.createXULElement('menuitem');
                     menuitem.id = 'zotero-collectionmenu-scihub';
                     menuitem.setAttribute('label', 'Update Collection Scihub PDFs');
-                    menuitem.addEventListener('command', function () {
-                        self.updateSelectedCollection(window);
-                    });
+                    menuitem.setAttribute('oncommand', 'Zotero.Scihub.updateSelectedCollection(window);');
                     menu.appendChild(menuitem);
                 } catch (e) {
                     Zotero.debug("Zotero Scihub: Error in collection menu: " + e);
@@ -137,9 +186,7 @@ var ZoteroScihub = {
                     let menuitem = doc.createXULElement('menuitem');
                     menuitem.id = 'zotero-scihub-tools-updateall';
                     menuitem.setAttribute('label', 'Update All Scihub PDFs');
-                    menuitem.addEventListener('command', function () {
-                        self.updateAll();
-                    });
+                    menuitem.setAttribute('oncommand', 'Zotero.Scihub.updateAll();');
                     menu.appendChild(menuitem);
                 } catch (e) {
                     Zotero.debug("Zotero Scihub: Error in tools menu: " + e);
@@ -353,7 +400,7 @@ var ZoteroScihub = {
         const allItems = await Zotero.Items.getAll();
         const items = allItems.filter(item => {
             const libraryId = item.getField('libraryID');
-            const isProcessable = item.isRegularItem() && !item.isCollection();
+            const isProcessable = item.isRegularItem();
             const isEditable = libraryId === null || libraryId === '' || Zotero.Libraries.isEditable(libraryId);
             return isProcessable && isEditable;
         });
@@ -366,8 +413,8 @@ var ZoteroScihub = {
     async updateItems(items) {
         // Sequentially go through items to avoid rate-limiting
         for (const item of items) {
-            // Skip items which are not processable
-            if (!item.isRegularItem() || item.isCollection()) continue;
+            // Skip items which are not processable (only process regular items)
+            if (!item.isRegularItem()) continue;
 
             // Skip items without DOI
             const scihubUrl = this.generateScihubItemUrl(item);
@@ -384,12 +431,12 @@ var ZoteroScihub = {
                     this.showPopup('PDF not available', `Try again later.\n"${item.getField('title')}"`, true);
                     continue;
                 } else {
-                    // Break if Captcha is reached
-                    alert(
-                        `Captcha is required or PDF is not ready yet for "${item.getField('title')}".\n` +
-                        `You will be redirected to the scihub page.\n` +
-                        `Restart fetching process manually.\n` +
-                        `Error message: ${error}`
+                    // DDoS protection or other error - open browser for manual download
+                    this.showPopup(
+                        'Manual download required',
+                        `Opening Sci-Hub in browser for "${item.getField('title')}". Error: ${error.message}`,
+                        true,
+                        10
                     );
                     Zotero.launchURL(scihubUrl.href);
                     break;
@@ -404,72 +451,166 @@ var ZoteroScihub = {
             throw new Error('No DOI available');
         }
 
-        // Get user's preferred URL as the first to try
-        const preferredUrl = this.getBaseScihubUrl();
+        const title = item.getField('title');
+        this.showPopup('Fetching PDF', title);
 
-        // Build ordered list of mirrors to try (preferred first, then others)
-        const mirrorsToTry = [preferredUrl];
-        for (const mirror of this.SCIHUB_MIRRORS) {
-            if (mirror !== preferredUrl && !mirrorsToTry.includes(mirror)) {
-                mirrorsToTry.push(mirror);
+        // Quick attempt with Semantic Scholar (usually fastest and most reliable for open access)
+        try {
+            this.log(`Quick try: Semantic Scholar for DOI: ${doi}`);
+            const s2Success = await this.trySemanticScholar(doi, item);
+            if (s2Success) {
+                this.showPopup('PDF Downloaded', 'Downloaded via Semantic Scholar');
+                return;
             }
+        } catch (e) {
+            this.log(`Semantic Scholar failed: ${e.message}`);
         }
 
-        this.showPopup('Fetching PDF', item.getField('title'));
+        // Quick attempt with LibGen (5 second timeout)
+        try {
+            this.log(`Quick try: LibGen for DOI: ${doi}`);
+            const libgenSuccess = await Promise.race([
+                this.tryLibgen(doi, item),
+                new Promise((_, reject) => setTimeout(() => reject(new Error('Timeout')), 8000))
+            ]);
+            if (libgenSuccess) {
+                this.showPopup('PDF Downloaded', 'Downloaded via LibGen');
+                return;
+            }
+        } catch (e) {
+            this.log(`LibGen failed or timed out: ${e.message}`);
+        }
 
-        let lastError = null;
+        // All quick attempts failed - open Sci-Hub in browser
+        this.log('Auto-download failed, opening Sci-Hub in browser');
+        const scihubPageUrl = `https://sci-hub.se/${doi}`;
+        this.showPopup('Opening Sci-Hub', `请在浏览器中完成验证后下载\n"${title}"`, false, 8);
+        Zotero.launchURL(scihubPageUrl);
+    },
 
-        // Try each mirror until success
-        for (const mirrorUrl of mirrorsToTry) {
+    async tryLibgen(doi, item) {
+        // Try multiple LibGen scimag mirrors (for scientific articles)
+        const scimagMirrors = [
+            'https://libgen.rs/scimag/',
+            'https://libgen.st/scimag/',
+        ];
+
+        for (const mirrorBase of scimagMirrors) {
             try {
-                this.log(`Trying mirror: ${mirrorUrl}`);
-                const fullUrl = new URL(doi, mirrorUrl);
+                const searchUrl = `${mirrorBase}?q=${encodeURIComponent(doi)}`;
+                this.log(`Trying LibGen scimag: ${searchUrl}`);
 
-                const xhr = await Zotero.HTTP.request('GET', fullUrl.href, {
+                const xhr = await Zotero.HTTP.request('GET', searchUrl, {
                     responseType: 'document',
-                    timeout: 30000, // 30 second timeout per mirror
+                    timeout: 25000,
                     headers: {
-                        'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 11_3_1 like Mac OS X) AppleWebKit/603.1.30 (KHTML, like Gecko) Version/10.0 Mobile/14E304 Safari/602.1'
+                        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
                     }
                 });
 
-                // Check for PDF URL in response
-                const rawPdfUrl = xhr.responseXML?.querySelector('#pdf')?.getAttribute('src');
-                let pdfUrl = rawPdfUrl;
-                if (rawPdfUrl !== undefined && (!rawPdfUrl?.startsWith('http') && !rawPdfUrl?.startsWith('//'))) {
-                    pdfUrl = `${mirrorUrl}${rawPdfUrl}`;
-                }
-                const body = xhr.responseXML?.querySelector('body');
+                if (xhr.status === 200 && xhr.responseXML) {
+                    // Find the first result row and look for download links
+                    const doc = xhr.responseXML;
 
-                if (xhr.status === 200 && pdfUrl) {
-                    const httpsUrl = this.urlToHttps(pdfUrl);
-                    await this.attachRemotePDFToItem(httpsUrl, item);
-                    this.log(`Successfully downloaded from ${mirrorUrl}`);
-                    return; // Success! Exit the function
-                } else if (xhr.status === 200 && this.isPdfNotAvailable(body)) {
-                    // PDF not in database - no point trying other mirrors
-                    this.log(`PDF is not available in Sci-Hub database for "${doi}"`);
-                    let error = new Error(`PDF not available: ${doi}`);
-                    error.name = 'PdfNotFoundError';
-                    throw error;
-                } else {
-                    // Mirror failed, try next one
-                    this.log(`Mirror ${mirrorUrl} failed, trying next...`);
-                    lastError = new Error(`HTTP ${xhr.status}: ${xhr.statusText}`);
+                    // Look for direct PDF download link first
+                    let downloadLink = doc.querySelector('table a[href*="library.lol"]')?.getAttribute('href');
+
+                    // Try alternate download sources
+                    if (!downloadLink) {
+                        downloadLink = doc.querySelector('table a[href*="libgen.li/get"]')?.getAttribute('href');
+                    }
+                    if (!downloadLink) {
+                        downloadLink = doc.querySelector('table a[href*="libgen.rs/get"]')?.getAttribute('href');
+                    }
+                    if (!downloadLink) {
+                        // Look for any GET link in table rows
+                        const allLinks = doc.querySelectorAll('table tr td a');
+                        for (const link of allLinks) {
+                            const href = link.getAttribute('href');
+                            if (href && (href.includes('/get.php') || href.includes('library.lol') || href.includes('/scimag/'))) {
+                                downloadLink = href;
+                                break;
+                            }
+                        }
+                    }
+
+                    if (downloadLink) {
+                        // Ensure it's an absolute URL
+                        if (downloadLink.startsWith('/')) {
+                            const baseUrl = new URL(mirrorBase);
+                            downloadLink = `${baseUrl.origin}${downloadLink}`;
+                        }
+
+                        this.log(`Found LibGen download link: ${downloadLink}`);
+
+                        // Try to download the PDF
+                        try {
+                            await this.attachRemotePDFToItem(downloadLink, item);
+                            return true;
+                        } catch (e) {
+                            this.log(`LibGen download failed: ${e.message}`);
+                            // Try to get redirect URL if it's a redirect page
+                            if (downloadLink.includes('/get.php') || downloadLink.includes('/scimag/')) {
+                                const redirectXhr = await Zotero.HTTP.request('GET', downloadLink, {
+                                    responseType: 'document',
+                                    timeout: 15000
+                                });
+                                if (redirectXhr.status === 200 && redirectXhr.responseXML) {
+                                    const pdfLink = redirectXhr.responseXML.querySelector('a[href*=".pdf"]')?.getAttribute('href') ||
+                                        redirectXhr.responseXML.querySelector('a[href*="library.lol"]')?.getAttribute('href');
+                                    if (pdfLink) {
+                                        await this.attachRemotePDFToItem(pdfLink, item);
+                                        return true;
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
-            } catch (error) {
-                if (error.name === 'PdfNotFoundError') {
-                    throw error; // Re-throw, no point trying other mirrors
-                }
-                this.log(`Mirror ${mirrorUrl} error: ${error.message}`);
-                lastError = error;
-                // Continue to next mirror
+            } catch (e) {
+                this.log(`LibGen mirror ${mirrorBase} failed: ${e.message}`);
             }
         }
 
-        // All mirrors failed
-        this.log(`All mirrors failed for "${doi}"`);
-        throw lastError || new Error('All Sci-Hub mirrors failed');
+        return false;
+    },
+
+    async trySemanticScholar(doi, item) {
+        // Semantic Scholar API - free, has open access PDFs
+        const url = `https://api.semanticscholar.org/graph/v1/paper/DOI:${encodeURIComponent(doi)}?fields=openAccessPdf`;
+
+        const xhr = await Zotero.HTTP.request('GET', url, {
+            responseType: 'json',
+            timeout: 10000
+        });
+
+        if (xhr.status === 200 && xhr.response && xhr.response.openAccessPdf) {
+            const pdfUrl = xhr.response.openAccessPdf.url;
+            if (pdfUrl) {
+                this.log(`Found Semantic Scholar PDF: ${pdfUrl}`);
+                await this.attachRemotePDFToItem(pdfUrl, item);
+                return true;
+            }
+        }
+        return false;
+    },
+
+    async tryDirectPdfDownload(pdfUrl, item) {
+        const xhr = await Zotero.HTTP.request('GET', pdfUrl, {
+            responseType: 'blob',
+            timeout: 30000
+        });
+
+        if (xhr.status === 200 && xhr.response && xhr.response.size > 1000) {
+            // Check if it's actually a PDF (should start with %PDF)
+            const blob = xhr.response;
+            const header = await blob.slice(0, 5).text();
+            if (header.startsWith('%PDF')) {
+                await this.attachRemotePDFToItem(pdfUrl, item);
+                return true;
+            }
+        }
+        return false;
     },
 
     isPdfNotAvailable(body) {

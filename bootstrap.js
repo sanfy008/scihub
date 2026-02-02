@@ -13,6 +13,9 @@ function startup({ id, version, resourceURI, rootURI }, reason) {
     Services.scriptloader.loadSubScript(rootURI + 'chrome/content/scihub.js', scope);
     ZoteroScihub = scope.ZoteroScihub;
 
+    // Make ZoteroScihub globally accessible via Zotero object
+    Zotero.Scihub = ZoteroScihub;
+
     // Initialize plugin
     ZoteroScihub.init({ id, version, rootURI });
 

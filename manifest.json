@@ -1,7 +1,7 @@
 {
     "manifest_version": 2,
     "name": "Sci-Hub Plugin for Zotero",
-    "version": "2.1.0",
+    "version": "3.0.0",
     "description": "Download papers and books by DOI from Sci-Hub",
     "author": "sanfy008",
     "homepage_url": "https://github.com/sanfy008/scihub",

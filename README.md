@@ -5,14 +5,15 @@
 
 This is an add-on for [Zotero](https://www.zotero.org/) that enables automatic download of PDFs for items with a DOI from Sci-Hub.
 
-> **🎉 Version 2.0.0** - Now compatible with Zotero 7.0 and 8.0!
+> **🎉 Version 3.0.0** - Now uses Zotero's native PDF Resolver mechanism for better compatibility!
 
 ## Features
 
+- 🔄 **Native PDF Resolver Integration**: Automatically registers Sci-Hub as a PDF source in Zotero
 - 📄 **One-click PDF Download**: Right-click any item with a DOI to download its PDF from Sci-Hub
 - 📚 **Batch Download**: Download PDFs for entire collections or your whole library
-- ⚡ **Automatic Download**: Optionally auto-download PDFs when new items are added
-- 🔧 **Configurable Mirror**: Change Sci-Hub URL in preferences if your region blocks the default
+- ⚡ **Automatic Download**: Works with Zotero's built-in "Find Available PDF" feature
+- 🔧 **Multiple Mirrors**: 6 Sci-Hub mirrors pre-configured for maximum availability
 
 ## Installation
 
@@ -29,12 +30,20 @@ This is an add-on for [Zotero](https://www.zotero.org/) that enables automatic d
 
 | Zotero Version | Plugin Version |
 |----------------|----------------|
-| Zotero 7.0+    | v2.0.0+        |
+| Zotero 7.0+    | v3.0.0+        |
 | Zotero 6.x     | v1.4.4 (legacy)|
 
 ## Usage
 
-### Download PDF for Selected Items
+### Method 1: Find Available PDF (Recommended)
+
+This method uses Zotero's native PDF resolver mechanism:
+
+1. Select one or more items without PDF attachments
+2. Right-click and choose **"Find Available PDF"**
+3. Zotero will automatically try Sci-Hub mirrors to download the PDF
+
+### Method 2: Update Scihub PDF
 
 1. Select one or more items in your Zotero library
 2. Right-click and choose **"Update Scihub PDF"**
@@ -55,12 +64,24 @@ This is an add-on for [Zotero](https://www.zotero.org/) that enables automatic d
 Go to **Edit** → **Preferences** → **Zotero Scihub** to configure:
 
 - **Automatic PDF Download**: Enable/disable auto-download when items are added
-- **Sci-Hub URL**: Change the Sci-Hub mirror if needed. Latest working mirrors (2026):
-  - `https://sci-hub.su/` (default)
-  - `https://sci-hub.se/`
-  - `https://sci-hub.st/`
-  - `https://sci-hub.ru/`
-  - `https://sci-hub.ee/`
+- **Sci-Hub URL**: Change the Sci-Hub mirror if needed
+
+### Pre-configured Sci-Hub Mirrors
+
+The plugin automatically registers these mirrors as PDF resolvers:
+
+- `https://sci-hub.se/`
+- `https://sci-hub.st/`
+- `https://sci-hub.ru/`
+- `https://sci-hub.ee/`
+- `https://sci-hub.ren/`
+- `https://sci-hub.red/`
+
+### Verify Resolvers Are Registered
+
+1. Go to **Edit** → **Preferences** → **Advanced** → **Config Editor**
+2. Search for `findPDFs.resolvers`
+3. You should see Sci-Hub entries in the JSON array
 
 ## Troubleshooting
 
@@ -94,15 +115,14 @@ If you encounter Captcha requests:
 git clone https://github.com/sanfy008/scihub.git
 cd scihub
 
+# Install dependencies
+npm install
+
 # Build the plugin
 npm run build
 
-# Create XPI package (Windows PowerShell)
-Compress-Archive -Path "build\*" -DestinationPath "zotero-scihub.zip" -Force
-Rename-Item "zotero-scihub.zip" "zotero-scihub.xpi" -Force
-
-# Or on Linux/macOS
-cd build && zip -r ../zotero-scihub.xpi * && cd ..
+# Create XPI package
+node create-xpi.js
 ```
 
 ## Project Structure
@@ -126,6 +146,13 @@ zotero-scihub/
 ```
 
 ## Changelog
+
+### v3.0.0 (2026-02-02)
+- 🎉 **Major Update**: Implemented Zotero's native PDF Resolver mechanism
+- Automatically registers Sci-Hub mirrors as PDF sources
+- Works with Zotero's built-in "Find Available PDF" feature
+- Improved reliability by leveraging Zotero's native download mechanism
+- Added 6 pre-configured Sci-Hub mirrors
 
 ### v2.0.0 (2026-02-01)
 - 🎉 **Major Update**: Full compatibility with Zotero 7.0 and 8.0
